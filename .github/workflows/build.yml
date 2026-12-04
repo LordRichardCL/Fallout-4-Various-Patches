@@ -1,0 +1,45 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  msvc:
+    name: FusionToolsConsolePatch (MSVC, Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S FusionToolsConsolePatch -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Check exports
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object FullName -like '*Hostx64\x64*' | Select-Object -First 1
+          $out = & $dumpbin.FullName /exports build\Release\FusionToolsConsolePatch.dll | Out-String
+          $out
+          foreach ($e in 'F4SEPlugin_Query', 'F4SEPlugin_Load', 'F4SEPlugin_Version') {
+            if ($out -notmatch $e) { throw "missing export $e" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FusionToolsConsolePatch-msvc
+          path: build/Release/FusionToolsConsolePatch.dll
+
+  clang:
+    name: FusionToolsConsolePatch (clang-cl, Linux cross-build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18
+      - name: Build
+        run: PATH=/usr/lib/llvm-18/bin:$PATH FusionToolsConsolePatch/build_clang.sh "$PWD/build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FusionToolsConsolePatch-clang
+          path: build/FusionToolsConsolePatch.dll
