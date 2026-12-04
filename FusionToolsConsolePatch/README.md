@@ -63,3 +63,37 @@ If a future FusionTools build no longer matches the patterns, the plugin changes
 - **Linux (clang-cl cross-build, no Windows SDK needed):** `./build_clang.sh [outdir]`
 
 The source uses no Windows SDK or CRT headers, and the plugin has no dependencies beyond F4SE.
+
+## Nexus description
+
+Ready to paste into a Nexus Mods page (BBCode):
+
+```
+[size=4][b]FusionTools Console Click Crash Fix[/b][/size]
+
+If your game crashes to desktop when you open the console and click on an NPC while FusionTools is installed, this fixes it.
+
+[b]What's going on[/b]
+When you click someone in the console, FusionTools reads every actor value in your load order on that NPC, including the ones mods add. If a mod adds a broken actor value, the game crashes trying to read it. In my case it was a duplicate "Rads" record left over from a plugin merge, but any bad actor value can cause it.
+
+[b]What this does[/b]
+It's a small F4SE plugin. When FusionTools reads an actor value that would crash the game, the plugin catches the crash and shows that value as 0. It then skips that value for the rest of the session. Everything else in the console works as normal.
+
+It doesn't change any FusionTools files. The fix is applied in memory when the game loads, so you can remove it any time.
+
+[b]Requirements[/b]
+- F4SE
+- FusionTools
+
+[b]Installation[/b]
+Install with your mod manager, or put FusionToolsConsolePatch.dll in Data\F4SE\Plugins\ next to FusionTools.dll.
+
+To check it's working, open Documents\My Games\Fallout4\F4SE\FusionToolsConsolePatch.log. You should see "Patched". If it ever catches a bad actor value, the log names it, so you can find which mod it came from.
+
+[b]Notes[/b]
+- Made for the current FusionTools build. If a FusionTools update changes the affected code, this patch does nothing and says so in its log. It won't break anything.
+- This works around the problem rather than fixing the bad record itself. If the log names an actor value, check it in xEdit.
+- It should be safe to remove mid-playthrough because it doesn't touch your save.
+
+Source code: https://github.com/LordRichardCL/Fallout-4-Various-Patches
+```
