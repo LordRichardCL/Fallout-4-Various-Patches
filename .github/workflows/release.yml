@@ -1,0 +1,56 @@
+name: Release
+
+# Run manually from the Actions tab ("Release" -> "Run workflow"), or push a tag like
+# FusionToolsConsolePatch-v1.0.0. Builds the DLL with MSVC and publishes a GitHub release with it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: FusionToolsConsolePatch-v1.0.0
+  push:
+    tags:
+      - 'FusionToolsConsolePatch-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (MSVC)
+        run: |
+          cmake -S FusionToolsConsolePatch -B build -A x64
+          cmake --build build --config Release
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/Data/F4SE/Plugins | Out-Null
+          Copy-Item build/Release/FusionToolsConsolePatch.dll out/
+          Copy-Item build/Release/FusionToolsConsolePatch.dll out/Data/F4SE/Plugins/
+          Compress-Archive -Path out/Data -DestinationPath out/FusionToolsConsolePatch.zip
+          $sum = (Get-FileHash out/FusionToolsConsolePatch.dll -Algorithm SHA256).Hash
+          $notes = @(
+            'Fixes the crash when clicking an NPC with the console open while FusionTools is installed.',
+            '',
+            '**Install:** extract `FusionToolsConsolePatch.zip` into your Fallout 4 folder (or copy `FusionToolsConsolePatch.dll` to `Data\F4SE\Plugins\` next to `FusionTools.dll`). Then check `Documents\My Games\Fallout4\F4SE\FusionToolsConsolePatch.log` for `Patched: ...`.',
+            '',
+            'FusionTools.dll is not modified on disk; it is patched in memory at startup. See the [README](https://github.com/${{ github.repository }}/tree/main/FusionToolsConsolePatch) for details and limits.',
+            '',
+            "DLL SHA-256: ``$sum``"
+          )
+          $notes -join "`n" | Set-Content out/notes.md
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $title = 'FusionToolsConsolePatch ' + ($env:TAG -replace '^FusionToolsConsolePatch-', '')
+          gh release create "$env:TAG" out/FusionToolsConsolePatch.dll out/FusionToolsConsolePatch.zip `
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" `
+            --title "$title" --notes-file out/notes.md
